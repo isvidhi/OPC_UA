@@ -41,6 +41,9 @@ QVariant FlatTreeModel::data(const QModelIndex &index, int role) const
     case DepthRole:     return item.depth;
     case ExpandedRole:  return item.expanded;
     case LoadStateRole: return static_cast<int>(item.node->loadState());
+    case ValueRole:     return m_nodeValues.value(item.node->nodeId(), "");
+    case WriteStatusRole: return m_writeStatus.value(item.node->nodeId(), true);
+    case AccessLevelRole: return m_accessLevels.value(item.node->nodeId(), 0);
     default:            return QVariant();
     }
 }
@@ -53,7 +56,10 @@ QHash<int, QByteArray> FlatTreeModel::roleNames() const
         { TypeRole,      "nodeType"     },
         { DepthRole,     "nodeDepth"    },
         { ExpandedRole,  "nodeExpanded" },
-        { LoadStateRole, "loadState"    }
+        { LoadStateRole, "loadState"    },
+        { ValueRole, "nodeValue" },
+        { AccessLevelRole, "accessLevel" },
+        { WriteStatusRole, "writeStatus" }
     };
 }
 
@@ -224,4 +230,42 @@ int FlatTreeModel::flatRowOf(TreeNode *node) const
     for (int i = 0; i < m_items.size(); ++i)
         if (m_items[i].node == node) return i;
     return -1;
+}
+
+
+void FlatTreeModel::updateNodeValue(const QString &nodeId, const QString &value)
+{
+    m_nodeValues[nodeId] = value;
+
+    // find the row in flat list and notify QML
+    for (int i = 0; i < m_items.size(); i++) {
+        if (m_items[i].node->nodeId() == nodeId) {
+            emit dataChanged(index(i), index(i), { ValueRole });
+            break;
+        }
+    }
+}
+
+void FlatTreeModel::updateAccessLevel(const QString &nodeId, quint32 accessLevel)
+{
+    m_accessLevels[nodeId] = accessLevel;
+
+    for (int i = 0; i < m_items.size(); i++) {
+        if (m_items[i].node->nodeId() == nodeId) {
+            emit dataChanged(index(i), index(i), { AccessLevelRole });
+            break;
+        }
+    }
+}
+
+void FlatTreeModel::updateWriteStatus(const QString &nodeId, bool success)
+{
+    m_writeStatus[nodeId] = success;
+
+    for (int i = 0; i < m_items.size(); i++) {
+        if (m_items[i].node->nodeId() == nodeId) {
+            emit dataChanged(index(i), index(i), { WriteStatusRole });
+            break;
+        }
+    }
 }

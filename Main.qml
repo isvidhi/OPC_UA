@@ -117,25 +117,9 @@ Window {
                                             readonly property int    _depth:    model.nodeDepth    ?? 0
                                             readonly property bool   _expanded: model.nodeExpanded ?? false
                                             readonly property int    _load:     model.loadState    ?? 0
+                                            readonly property int _accessLevel: model.accessLevel ?? 0
 
-                                            // Track the last read value for this node inline
-                                            property string _value: ""
-
-                                            // Listen for read results and update only this row
-                                            Connections {
-                                                target: manager
-                                                function onReadResultChanged() {
-                                                    // console.log("onReadResultChanged Read value", manager.lastValue)
-                                                    if (manager.lastNodeId === nodeRow._nodeId)
-                                                        nodeRow._value = manager.lastValue
-                                                }
-
-                                                function onLiveValueChanged(){
-                                                    // console.log("onLiveValueChanged Read value", manager.lastValue)
-                                                    if (manager.lastNodeId === nodeRow._nodeId)
-                                                        nodeRow._value = manager.lastValue
-                                                }
-                                            }
+                                            readonly property string _value: model.nodeValue ?? ""
 
                                             color: nodeRow._type === "Object"
                                                    ? (nodeRow._expanded ? "#ddeeff" : "#eef6ff")
@@ -240,6 +224,7 @@ Window {
 
                                                 // Subscribe button
                                                 Button {
+                                                    id: subscribeBtn
                                                     visible: nodeRow._type === "Variable"
                                                     anchors.left: readBtn.right
                                                     anchors.leftMargin: 6
@@ -248,6 +233,45 @@ Window {
                                                     implicitWidth: 110
                                                     implicitHeight: 32
                                                     onClicked: manager.subscribeNode(nodeRow._nodeId)
+                                                }
+
+                                                // Write input
+                                                TextField {
+                                                    id: writeField
+                                                    visible: nodeRow._type === "Variable" && (nodeRow._accessLevel & 2)
+                                                    anchors.left: subscribeBtn.right
+                                                    anchors.leftMargin: 8
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 100
+                                                    implicitHeight: 32
+                                                    placeholderText: "value..."
+                                                }
+
+                                                // Write button
+                                                Button {
+                                                    visible:nodeRow._type === "Variable" && (nodeRow._accessLevel & 2)
+                                                    anchors.left: writeField.right
+                                                    anchors.leftMargin: 4
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "Write"
+                                                    implicitWidth: 70
+                                                    implicitHeight: 32
+                                                    // green if last write succeeded, red if failed
+                                                    background: Rectangle {
+                                                        color: model.writeStatus ? "#4CAF50" : "#f44336"
+                                                        radius: 4
+                                                    }
+                                                    contentItem: Text {
+                                                        text: "Write"
+                                                        color: "white"
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        font.pixelSize: 12
+                                                    }
+                                                    onClicked: {
+                                                        if (writeField.text !== "")
+                                                            manager.writeNode(nodeRow._nodeId, writeField.text)
+                                                    }
                                                 }
                                             }
 

@@ -66,7 +66,7 @@ void NodeBrowser::executeBrowse(const QString &nodeId, TreeNode *parentNode)
     // Capture parentNode by value (it's a pointer — safe as long as
     // FlatTreeModel owns the tree and doesn't delete nodes mid-browse).
     connect(opcNode, &QOpcUaNode::browseFinished, this,
-            [this, parentNode, opcNode, nodeId]
+            [this, parentNode, opcNode, nodeId, client]
             (QList<QOpcUaReferenceDescription> refs, QOpcUa::UaStatusCode status)
             {
                 if (status != QOpcUa::Good) {
@@ -89,11 +89,36 @@ void NodeBrowser::executeBrowse(const QString &nodeId, TreeNode *parentNode)
                                              ? "Variable" : "Object";
                     result.append({ name, childId + "|" + type });
 
+
+
                     qDebug() << "  child:" << name << childId << type;
                 }
 
+
                 qDebug() << "NodeBrowser: browse done —" << result.size()
                          << "children for" << (parentNode ? parentNode->name() : "root");
+
+                // for Variable nodes, read their AccessLevel attribute
+                for (const QOpcUaReferenceDescription &ref : refs) {
+                    const QString childId = ref.targetNodeId().nodeId();
+                    if (childId.isEmpty()) continue;
+                    if (ref.nodeClass() != QOpcUa::NodeClass::Variable) continue;
+
+                    QOpcUaNode *varNode = client->node(childId);
+                    if (!varNode) continue;
+
+                    connect(varNode, &QOpcUaNode::attributeUpdated, this,
+                            [this, childId, varNode](QOpcUa::NodeAttribute attr, QVariant value) {
+                                if (attr == QOpcUa::NodeAttribute::AccessLevel) {
+                                    quint32 accessLevel = value.toUInt();
+                                    qDebug() << "AccessLevel for" << childId << ":" << accessLevel;
+                                    m_model->updateAccessLevel(childId, accessLevel);
+                                    varNode->deleteLater();
+                                }
+                            });
+
+                    varNode->readAttributes(QOpcUa::NodeAttribute::AccessLevel);
+                }
 
                 // Hand results back to FlatTreeModel.
                 // nullptr parentNode means root level — FlatTreeModel handles it.

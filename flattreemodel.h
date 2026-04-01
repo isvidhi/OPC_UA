@@ -17,7 +17,10 @@ public:
         TypeRole,
         DepthRole,
         ExpandedRole,
-        LoadStateRole
+        LoadStateRole,
+        ValueRole,
+        AccessLevelRole,
+        WriteStatusRole
     };
 
     explicit FlatTreeModel(QObject *parent = nullptr);
@@ -42,6 +45,10 @@ public:
     void onChildrenLoaded(TreeNode *parentNode,
                           const QList<QPair<QString, QString>> &children);
 
+    void updateNodeValue(const QString &nodeId, const QString &value);
+    void updateAccessLevel(const QString &nodeId, quint32 accessLevel);
+    void updateWriteStatus(const QString &nodeId, bool success);
+
 private:
     struct FlatItem {
         TreeNode *node     = nullptr;
@@ -64,6 +71,10 @@ private:
                                int depth, int pos);    // insert children at pos
     void removeDescendantsFromFlat(int flatRow);        // collapse recursively
     int  flatRowOf(TreeNode *node) const;               // find node in flat list
+
+    QMap<QString, QString> m_nodeValues;
+    QMap<QString, bool> m_writeStatus;
+    QMap<QString, quint32> m_accessLevels;
 };
 
 #endif // FLATTREEMODEL_H

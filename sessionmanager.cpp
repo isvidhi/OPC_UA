@@ -4,6 +4,7 @@
 #include "nodereader.h"
 #include "nodemonitor.h"
 #include "flattreemodel.h"
+#include "nodewriter.h"
 
 SessionManager::SessionManager(const QString &serverUrl, QObject *parent)
     : QObject(parent), m_serverUrl(serverUrl)
@@ -22,6 +23,7 @@ SessionManager::SessionManager(const QString &serverUrl, QObject *parent)
 
     m_reader  = new NodeReader(m_client, this);
     m_monitor = new NodeMonitor(m_client, this);
+    m_writer = new NodeWriter(m_client, this);
 }
 
 SessionManager::~SessionManager() {}
@@ -32,3 +34,4 @@ NodeReader    *SessionManager::reader()        const { return m_reader; }
 NodeMonitor   *SessionManager::monitor()       const { return m_monitor; }
 FlatTreeModel *SessionManager::flatTreeModel() const { return m_flatTreeModel; }
 QString        SessionManager::serverUrl()     const { return m_serverUrl; }
+NodeWriter *SessionManager::writer() const { return m_writer; }

@@ -3,6 +3,7 @@
 #include "nodereader.h"
 #include "nodemonitor.h"
 #include "flattreemodel.h"
+#include "nodewriter.h"
 #include <QDebug>
 
 OpcUaManager::OpcUaManager(QObject *parent) : QObject(parent) {}
@@ -48,22 +49,40 @@ void OpcUaManager::addSession(const QString &serverUrl)
             this, [this](bool) { emit connectedChanged(); });
 
     connect(session->reader(), &NodeReader::readFinished,
-            this, [this](const QString &nodeId, const QString &value) {
+            this, [this, session](const QString &nodeId, const QString &value) {
                 m_lastNodeId = nodeId;
                 m_lastValue  = value;
+                session->flatTreeModel()->updateNodeValue(nodeId, value);
                 emit readResultChanged();
             });
 
     connect(session->monitor(), &NodeMonitor::valueChanged,
-            this, [this](const QString &nodeId, const QString &value) {
+            this, [this, session](const QString &nodeId, const QString &value) {
                 m_liveValues[nodeId] = value;
                 m_subscribedList.clear();
                 for (const QString &id : m_liveValues.keys())
                     m_subscribedList.append(id + "  →  " + m_liveValues[id]);
+                session->flatTreeModel()->updateNodeValue(nodeId, value);
                 emit subscribedListChanged();
-                m_lastNodeId = nodeId;
-                m_lastValue  = m_liveValues[nodeId];
-                emit liveValueChanged(nodeId, m_liveValues[nodeId]);
+                emit liveValueChanged(nodeId, value);
+            });
+
+    // listen for write finished
+    connect(session->writer(), &NodeWriter::writeFinished,
+            this, [this, session](const QString &nodeId, bool success) {
+                qDebug() << "OpcUaManager: write"
+                         << (success ? "succeeded" : "failed")
+                         << "for:" << nodeId;
+
+        session->flatTreeModel()->updateWriteStatus(nodeId, success);
+        emit writeResultChanged(nodeId, success);
+            });
+
+    // listen for write error
+    connect(session->writer(), &NodeWriter::writeError,
+            this, [this](const QString &nodeId, const QString &error) {
+                qDebug() << "OpcUaManager: write error for:" << nodeId << error;
+                emit writeResultChanged(nodeId, false);
             });
 
     m_sessions.append(session);
@@ -142,4 +161,11 @@ void OpcUaManager::unsubscribeNode(const QString &nodeId)
     for (const QString &id : m_liveValues.keys())
         m_subscribedList.append(id + "  →  " + m_liveValues[id]);
     emit subscribedListChanged();
+}
+
+void OpcUaManager::writeNode(const QString &nodeId, const QString &value)
+{
+    SessionManager *s = currentSessionManager();
+    if (!s) return;
+    s->writer()->writeNode(nodeId, value);
 }

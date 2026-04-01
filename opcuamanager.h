@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QQmlEngine>
+#include "flattreemodel.h"
 #include "sessionmanager.h"
 
 class OpcUaManager : public QObject
@@ -41,6 +42,7 @@ public slots:
     void readNode(const QString &nodeId);
     void subscribeNode(const QString &nodeId);
     void unsubscribeNode(const QString &nodeId);
+    void writeNode(const QString &nodeId, const QString &value);
 
 signals:
     void serverListChanged();
@@ -50,7 +52,7 @@ signals:
     void subscribedListChanged();
     void liveValueChanged(const QString &nodeId, const QString &value);
     void flatTreeModelChanged();
-
+    void writeResultChanged(const QString &nodeId, bool success);
 private:
     SessionManager *currentSessionManager() const;
 
@@ -61,6 +63,7 @@ private:
     int         m_currentSession = -1;
     QStringList m_subscribedList;
     QMap<QString, QString> m_liveValues;
+    FlatTreeModel m_treeModel;
 };
 
 #endif // OPCUAMANAGER_H
